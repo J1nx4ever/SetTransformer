@@ -1,0 +1,155 @@
+syntax = "proto3";
+
+package DRL;
+
+option java_multiple_files = true;
+option java_package = "DRL.grpc";
+option java_outer_classname = "DispatchProto";
+
+message GlobalState {
+  double grade_gap = 1;
+  double crusher_ore_tons_norm = 2;
+  double progress = 3;
+  double waiting_time = 4;
+}
+
+message EgoTruckState {
+  int32 current_location_id = 1;
+}
+
+message LoadSiteState {
+  int32 site_id = 1;
+  double travel_time = 2;
+  int32 queue_size = 3;
+  int32 incoming_trucks = 4;
+  double grade = 5;
+  bool busy = 6;
+}
+
+message DumpSiteState {
+  int32 site_id = 1;
+  int32 queue_size = 2;
+  int32 empty_spot_count = 3;
+}
+
+message Observation {
+  GlobalState global_state = 1;
+  EgoTruckState ego_truck = 2;
+  repeated LoadSiteState load_sites = 3;
+  repeated DumpSiteState dump_sites = 4;
+}
+
+message ActionMask {
+  repeated bool valid_actions = 1;
+}
+
+message DispatchRequest {
+  int32 truck_id = 1;
+  Observation obs = 2;
+  string episode_id = 3;
+  int64 decision_id = 4;
+  int64 truck_sequence = 5;
+  int64 expected_policy_version = 6;
+  ActionMask action_mask = 7;
+  double sim_time_min = 8;
+  bool deterministic = 9;
+}
+
+message DispatchResponse {
+  int32 target_load_site_id = 1;
+  int32 raw_action = 2;
+  double log_prob = 3;
+  double value = 4;
+  int64 policy_version = 5;
+  string episode_id = 6;
+  int64 decision_id = 7;
+  int32 truck_id = 8;
+  int64 truck_sequence = 9;
+  bool mask_applied = 10;
+  string error_code = 11;
+}
+
+message TransitionMetrics {
+  double load_wait_min = 1;
+  double dump_wait_min = 2;
+  double cycle_time_min = 3;
+  double travel_time_min = 4;
+  double delivered_tons = 5;
+  bool delivered_ore = 6;
+  double delivered_grade = 7;
+  double grade_error_before = 8;
+  double grade_error_after = 9;
+  double grade_improvement = 10;
+  double reward_wait = 11;
+  double reward_cycle = 12;
+  double reward_grade = 13;
+  double reward_production = 14;
+  double reward_invalid = 15;
+}
+
+message DispatchTransition {
+  string episode_id = 1;
+  int64 decision_id = 2;
+  int32 truck_id = 3;
+  int64 truck_sequence = 4;
+  int64 policy_version = 5;
+  Observation obs = 6;
+  ActionMask action_mask = 7;
+  int32 action = 8;
+  double old_log_prob = 9;
+  double old_value = 10;
+  double reward = 11;
+  Observation next_obs = 12;
+  ActionMask next_action_mask = 13;
+  double delta_time_min = 14;
+  bool terminated = 15;
+  bool truncated = 16;
+  TransitionMetrics metrics = 17;
+}
+
+message TransitionAck {
+  bool accepted = 1;
+  string error_code = 2;
+  string message = 3;
+  int32 received_count = 4;
+  int64 policy_version = 5;
+}
+
+// AnyLogic仅在POLICY_UPDATE_READY之后调用。
+message FinalizeRolloutRequest {
+  string episode_id = 1;
+  int64 expected_policy_version = 2;
+  int32 expected_transition_count = 3;
+  bool episode_finished = 4;
+}
+
+message FinalizeRolloutResponse {
+  bool updated = 1;
+  int64 old_policy_version = 2;
+  int64 new_policy_version = 3;
+  int32 consumed_transition_count = 4;
+  string error_code = 5;
+  string message = 6;
+  double policy_loss = 7;
+  double value_loss = 8;
+  double entropy = 9;
+  double approx_kl = 10;
+  double clip_fraction = 11;
+}
+
+message TrainingStatusRequest {}
+
+message TrainingStatusResponse {
+  int64 policy_version = 1;
+  int32 buffered_transition_count = 2;
+  bool update_in_progress = 3;
+  int64 update_count = 4;
+  string episode_id = 5;
+}
+
+service DispatchService {
+  rpc GetNextDestination (DispatchRequest) returns (DispatchResponse);
+  rpc SubmitTransition (DispatchTransition) returns (TransitionAck);
+  rpc FinalizeRollout (FinalizeRolloutRequest) returns (FinalizeRolloutResponse);
+  rpc GetTrainingStatus (TrainingStatusRequest) returns (TrainingStatusResponse);
+}

@@ -1,0 +1,1 @@
+mkdir -p generated/python && /home/jinx/miniconda3/envs/DRL/bin/python -m grpc_tools.protoc -I src/main/proto --python_out=generated/python --grpc_python_out=generated/python src/main/proto/dispatch.proto && find generated/python -maxdepth 2 -type f | sort
